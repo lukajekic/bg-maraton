@@ -1,0 +1,161 @@
+:root {
+  --bg-paper: #F7F6F2;
+  --bg-surface: #FFFFFF;
+  --bg-muted: #EFECE6;
+  --ink: #141413;
+  --ink-muted: #575550;
+  --border: #D5D1C8;
+  --border-strong: #141413;
+  --route-blue: #0047AB;
+  --route-blue-soft: #E8F0FC;
+  --alert-red: #E03C1F;
+  --alert-red-soft: #FDECE8;
+  --ok-green: #16794C;
+  --ok-green-soft: #E6F4ED;
+  --warn-amber: #B45309;
+  --warn-amber-soft: #FEF3C7;
+
+  --font-display: 'DM Sans', sans-serif;
+  --font-body: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.1rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--bg-muted);
+}
+
+.btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--route-blue);
+  color: #FFFFFF;
+  border-color: var(--route-blue);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #003785;
+}
+
+.btn-danger {
+  background: var(--alert-red);
+  color: #FFFFFF;
+  border-color: var(--alert-red);
+}
+
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  padding: 1.25rem;
+}
+
+.card-strong {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  padding: 1.25rem;
+}
+
+.badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid currentColor;
+  text-transform: uppercase;
+}
+
+.badge-red { color: var(--alert-red); background: var(--alert-red-soft); }
+.badge-blue { color: var(--route-blue); background: var(--route-blue-soft); }
+.badge-green { color: var(--ok-green); background: var(--ok-green-soft); }
+.badge-amber { color: var(--warn-amber); background: var(--warn-amber-soft); }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.field label {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.field input,
+.field select,
+.field textarea {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--ink);
+  width: 100%;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--route-blue);
+}
+
+.field-error {
+  color: var(--alert-red);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
