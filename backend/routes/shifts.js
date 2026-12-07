@@ -3,6 +3,8 @@ const requireAdmin = require("../middleware/admin");
 const express = require("express");
 const router = express.Router();
 const pool = require("../db");
+const validate = require("../middleware/validate");
+const { shift: shiftSchema } = require("../validation");
 
 // GET - sve smene i broj slobodnih mesta
 router.get("/", async (req, res) => {
@@ -52,22 +54,12 @@ router.get("/:id", async (req, res) => {
 });
 
 // POST - kreiranje smene
-router.post("/", authenticateToken, requireAdmin, async (req, res) => {
+router.post("/", authenticateToken, requireAdmin, validate(shiftSchema), async (req, res) => {
     try {
         const {
             race_id, title, location,
             starts_at, ends_at, capacity, description
-        } = req.body;
-
-        if (
-            !race_id || !title || !location ||
-            !starts_at || !ends_at || capacity == null ||
-            Number(capacity) < 0
-        ) {
-            return res.status(400).json({
-                error: "Proveri obavezna polja i kapacitet."
-            });
-        }
+        } = req.validated;
 
         const result = await pool.query(
             `INSERT INTO volunteer_shifts
@@ -87,16 +79,12 @@ router.post("/", authenticateToken, requireAdmin, async (req, res) => {
 });
 
 // PUT - izmena smene
-router.put("/:id", authenticateToken, requireAdmin, async (req, res) => {
+router.put("/:id", authenticateToken, requireAdmin, validate(shiftSchema), async (req, res) => {
     try {
         const {
             race_id, title, location,
             starts_at, ends_at, capacity, description
-        } = req.body;
-
-        if (capacity != null && Number(capacity) < 0) {
-            return res.status(400).json({ error: "Kapacitet ne moze biti negativan." });
-        }
+        } = req.validated;
 
         const result = await pool.query(
             `UPDATE volunteer_shifts

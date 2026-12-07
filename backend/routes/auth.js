@@ -3,18 +3,16 @@ const express = require("express");
 const router = express.Router();
 const pool = require("../db");
 const bcrypt = require("bcrypt");
-
 const jwt = require("jsonwebtoken");
+const validate = require("../middleware/validate");
+const { authRegister, authLogin } = require("../validation");
 
 // POST - registracija
-router.post("/register", async (req, res) => {
+router.post("/register", validate(authRegister), async (req, res) => {
     try {
-        const { name, email, password } = req.body;
-
-        if (!name || !email || !password || password.length < 8) {
-            return res.status(400).json({
-                error: "Unesi ime, email i lozinku od najmanje 8 karaktera."
-            });
+        const { name, email, password } = req.validated;
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET nije podešen.");
         }
 
         const existing = await pool.query(
@@ -23,7 +21,10 @@ router.post("/register", async (req, res) => {
         );
 
         if (existing.rows.length) {
-            return res.status(409).json({ error: "Email već postoji." });
+            return res.status(409).json({
+                error: "Email već postoji.",
+                fields: { email: "Već postoji nalog sa ovom email adresom." }
+            });
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);
@@ -35,7 +36,13 @@ router.post("/register", async (req, res) => {
             [name, email.toLowerCase(), hashedPassword]
         );
 
-        res.status(201).json(result.rows[0]);
+        const user = result.rows[0];
+        const token = jwt.sign(
+            { id: user.id, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: "7d" }
+        );
+        res.status(201).json({ token, user });
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: "Greška pri registraciji." });
@@ -43,9 +50,9 @@ router.post("/register", async (req, res) => {
 });
 
 // POST - login
-router.post("/login", async (req, res) => {
+router.post("/login", validate(authLogin), async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const { email, password } = req.validated;
 
         const result = await pool.query(
             "SELECT * FROM users WHERE email = $1",
@@ -61,6 +68,10 @@ router.post("/login", async (req, res) => {
 
         if (!validPassword) {
             return res.status(401).json({ error: "Pogrešan email ili lozinka." });
+        }
+
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET nije podešen.");
         }
 
         const token = jwt.sign(

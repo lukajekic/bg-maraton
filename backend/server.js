@@ -13,7 +13,19 @@ const racesRoutes = require("./routes/races");
 
 const app = express();
 
-app.use(cors());
+const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+app.use(cors({
+    origin(origin, callback) {
+        if (!origin || allowedOrigins.includes("*") || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+        return callback(new Error("Poreklo nije dozvoljeno CORS pravilima."));
+    }
+}));
 app.use(express.json());
 
 app.get("/", (req, res) => {
@@ -28,7 +40,8 @@ app.get("/api/health/db", async (req, res) => {
             time: result.rows[0].now
         });
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error(error);
+        res.status(500).json({ error: "Greška pri povezivanju sa bazom." });
     }
 });
 
