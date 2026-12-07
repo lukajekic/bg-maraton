@@ -1,38 +1,85 @@
-# Pored trase — HZS 9.0 (Beogradski maraton)
+# Pored trase
 
-Web aplikacija **„Pored trase“** je digitalni saputnik za sve koji su pored staze Beogradskog maratona, a ne na njoj: građane i vozače čije su ulice zatvorene, navijače i volontere.
+React + Vite aplikacija za informacije o ulicama zatvorenim tokom Beogradskog maratona, navijačke tačke i volonterske smene. Backend je Express 5 API sa PostgreSQL bazom i JWT prijavom.
 
-## Brzo pokretanje (Frontend)
+> **Napomena:** `db/seed.sql` sadrži isključivo primer podataka za 2027. godinu; nije zvaničan raspored maratona.
+
+## Preduslovi
+
+- Node.js 20 ili noviji i npm
+- PostgreSQL 14 ili noviji
+
+## Baza i backend
+
+Iz korena repozitorijuma kreirati bazu i učitati šemu i primer podatke:
 
 ```bash
-cd frontend
-npm install
+createdb pored_trase
+psql -d pored_trase -v ON_ERROR_STOP=1 -f db/schema.sql
+psql -d pored_trase -v ON_ERROR_STOP=1 -f db/seed.sql
+```
+
+`db-export/pored_trase.sql` je samostalan plain-SQL izvoz šeme i demo podataka; učitavanje na praznu bazu:
+
+```bash
+createdb pored_trase_restore_test
+psql -d pored_trase_restore_test -v ON_ERROR_STOP=1 -f db-export/pored_trase.sql
+```
+
+Zatim podesiti backend:
+
+```bash
+cd backend
+npm ci
+cp .env.example .env
+```
+
+U `backend/.env` postaviti `DATABASE_URL` i sopstveni nasumični `JWT_SECRET`. Za hostovanu PostgreSQL bazu postaviti `DATABASE_SSL=true`. `CORS_ORIGIN` prihvata jednu ili više adresa odvojenih zarezom; lokalni podrazumevani origin je `http://localhost:5173`.
+
+Pokrenuti API:
+
+```bash
 npm run dev
 ```
 
-Aplikacija se podrazumevano pokreće na `http://localhost:5173`.
+API se podrazumevano sluša na `http://localhost:5000`; health provera je `GET /api/health/db`.
 
-## Struktura repozitorijuma
+## Frontend
 
-```text
-pored-trase/
-├── frontend/               # React + Vite + React Router aplikacija
-│   ├── src/
-│   │   ├── components/     # Navbar, Footer, Mapa, Kalkulator, Toast
-│   │   ├── pages/          # Pocetna, MojaUlica, Navijaj, Volonteri, MojePrijave, Prijava, Admin
-│   │   ├── data/           # Mock seed podaci (2026) za samostalan rad FE bez BE
-│   │   ├── utils/          # JS validacija formi (sekcija 10) i api.js sloj
-│   │   └── styles/         # Design tokens (boje, tipografija, grid)
-├── backend/                # Express API kostur (ugovor iz sekcije 9)
-├── db/                     # schema.sql i seed.sql (PostgreSQL)
-├── db-export/              # Folder za finalni pg_dump (.sql)
-├── .env.example
-└── .gitignore
+U drugom terminalu:
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env
+npm run dev
 ```
+
+Ako backend nije na `http://localhost:5000/api`, promeniti `VITE_API_URL` u `frontend/.env`. Produkcioni build: `npm run build`.
+
+## Demo nalozi
+
+Seed kreira demo korisnika i administratora. Lozinka za oba naloga je `PoredTrase2027`:
+
+- Korisnik: `korisnik@poredtrase.rs`
+- Administrator: `admin@poredtrase.rs`
+
+Nalozi i podaci su samo za lokalnu demonstraciju. Ne koristiti ih na produkciji.
 
 ## Tim
 
-- **Luka Jekić** — Kapiten (produkt, auth, integracija, deploy, dokumentacija)
-- **Lena** — Backend (Express, PostgreSQL, CRUD, validacija)
-- **Aleksandra** — Frontend 1 (Design tokens, Početna, Moja ulica + Leaflet, Auth, Admin zatvaranja)
-- **Vukašin** — Frontend 2 (Navijaj + mapa, Kalkulator prolaska, Volonteri + JS validacija, Moje prijave)
+- Luka Jekić — kapiten, proizvod, integracija, dokumentacija i isporuka
+- Lena — backend i PostgreSQL
+- Aleksandra — frontend, dizajn, mapa i administracija
+- Vukašin — navijačke tačke, kalkulator i volonterski tok
+
+## Predajna lista
+
+- [ ] Podesiti i proveriti produkcionu bazu, `DATABASE_URL`, `DATABASE_SSL`, `JWT_SECRET` i `CORS_ORIGIN`.
+- [ ] Deploy-ovati backend i frontend, pa postaviti produkcioni `VITE_API_URL`.
+- [ ] U README dodati konačne deploy linkove i repo/prezentacione linkove.
+- [ ] Napraviti screenshotove na širinama 360, 768 i 1280 px.
+- [ ] Proći demo: registracija → Moja ulica → Navijaj → Volonteri → Admin.
+- [ ] Izraditi PDF predaje/prezentacije i poslati mejl sa linkovima.
+
+Deploy, stvarni nalozi i produkciona podešavanja nisu izvršeni.
