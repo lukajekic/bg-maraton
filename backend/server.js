@@ -52,7 +52,7 @@ app.use("/api", applicationsRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/races", racesRoutes);
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 
 app.listen(PORT, () => {
     console.log(`Server radi na portu ${PORT}`);

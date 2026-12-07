@@ -83,7 +83,7 @@ Otvori `backend/.env` i podesi vrednosti za lokalnu bazu. Primer za uobičajenu 
 DATABASE_URL=postgresql://localhost:5432/pored_trase
 DATABASE_SSL=false
 JWT_SECRET=OVDE_UNESI_NASUMICNI_TAJNI_NIZ
-PORT=5000
+PORT=5001
 CORS_ORIGIN=http://localhost:5173
 ```
 
@@ -101,10 +101,10 @@ Pokreni backend:
 npm run dev
 ```
 
-Ostavi ovaj terminal otvoren. API radi na `http://localhost:5000`; proveri vezu sa bazom iz drugog terminala:
+Ostavi ovaj terminal otvoren. API radi na `http://localhost:5001`; proveri vezu sa bazom iz drugog terminala:
 
 ```bash
-curl http://localhost:5000/api/health/db
+curl http://localhost:5001/api/health/db
 ```
 
 Očekuje se JSON odgovor koji potvrđuje da je baza povezana.
@@ -122,7 +122,7 @@ cp .env.example .env
 Proveri da `frontend/.env` sadrži:
 
 ```env
-VITE_API_URL=http://localhost:5000/api
+VITE_API_URL=http://localhost:5001/api
 ```
 
 Pokreni frontend:
@@ -147,6 +147,7 @@ Korisnik može pregledati Moju ulicu, dodati/izmeniti svoju navijačku tačku, p
 
 - **`createdb` ili `psql`: command not found** — instaliraj PostgreSQL i otvori novi terminal.
 - **Veza odbijena na portu 5432** — pokreni PostgreSQL servis i proveri da li radi na portu 5432.
+- **Na `localhost:5000` dobijaš 403 / „Access to localhost was denied“** — na macOS-u port 5000 može zauzimati AirPlay Receiver. U `backend/.env` postavi `PORT=5001`, a u `frontend/.env` `VITE_API_URL=http://localhost:5001/api`, pa restartuj oba servera. U browseru ili terminalu proveravaj `/api/health/db` na portu 5001.
 - **Greška za lozinku/bazu** — proveri `DATABASE_URL` u `backend/.env` i da li baza `pored_trase` postoji.
 - **Frontend javlja da nedostaje `VITE_API_URL`** — proveri `frontend/.env`, pa zaustavi i ponovo pokreni Vite.
 - **CORS greška** — `CORS_ORIGIN` u `backend/.env` mora da se poklapa sa adresom frontenda (lokalno `http://localhost:5173`); posle izmene restartuj backend.
