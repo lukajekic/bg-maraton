@@ -21,7 +21,7 @@ export default function Pocetna({ closures, cheerPoints, shifts }) {
     return () => clearInterval(id);
   }, []);
 
-  const openSpots = shifts.reduce((acc, s) => acc + Math.max(0, s.capacity - s.filled), 0);
+  const openSpots = shifts.reduce((acc, shift) => acc + Number(shift.availablePlaces ?? Math.max(0, shift.capacity - (shift.reservedPlaces || 0))), 0);
 
   const handleQuickSearch = (e) => {
     e.preventDefault();

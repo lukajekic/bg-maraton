@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import MarathonMap from '../components/MarathonMap';
-import { RACES } from '../data/mockData';
 
-export default function MojaUlica({ closures }) {
+export default function MojaUlica({ closures, races }) {
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState(searchParams.get('q') || '');
   const [raceFilter, setRaceFilter] = useState('all');
@@ -32,9 +31,9 @@ export default function MojaUlica({ closures }) {
 
   const filtered = closures.filter((c) => {
     const matchesText =
-      c.street_name.toLowerCase().includes(query.toLowerCase()) ||
-      c.district.toLowerCase().includes(query.toLowerCase());
-    const matchesRace = raceFilter === 'all' || String(c.race_id) === raceFilter;
+      c.streetName.toLowerCase().includes(query.toLowerCase()) ||
+      (c.district || '').toLowerCase().includes(query.toLowerCase());
+    const matchesRace = raceFilter === 'all' || String(c.raceId) === raceFilter;
     return matchesText && matchesRace;
   });
 
@@ -61,7 +60,7 @@ export default function MojaUlica({ closures }) {
           <label htmlFor="race-filter">Filtriraj po trci</label>
           <select id="race-filter" value={raceFilter} onChange={(e) => setRaceFilter(e.target.value)}>
             <option value="all">Sve trke (Subota i Nedelja)</option>
-            {RACES.map((r) => (
+            {races.map((r) => (
               <option key={r.id} value={String(r.id)}>{r.name}</option>
             ))}
           </select>
@@ -95,7 +94,9 @@ export default function MojaUlica({ closures }) {
             </div>
           ) : (
             filtered.map((c) => {
-              const race = RACES.find((r) => r.id === c.race_id);
+              const race = races.find((r) => String(r.id) === String(c.raceId));
+              const closedFrom = String(c.closedFrom || '').replace('T', ' ').slice(0, 16);
+              const closedTo = String(c.closedTo || '').replace('T', ' ').slice(0, 16);
               return (
                 <div
                   key={c.id}
@@ -108,13 +109,13 @@ export default function MojaUlica({ closures }) {
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <span className="badge badge-red">ZATVORENO {c.closed_from}–{c.closed_to}</span>
+                    <span className="badge badge-red">ZATVORENO {closedFrom}–{closedTo}</span>
                     <span className="mono" style={{ fontSize: '0.78rem', color: '#575550' }}>{race?.name}</span>
                   </div>
-                  <h3 style={{ fontSize: '1.1rem', margin: '0.5rem 0 0.25rem' }}>{c.street_name}</h3>
+                  <h3 style={{ fontSize: '1.1rem', margin: '0.5rem 0 0.25rem' }}>{c.streetName}</h3>
                   <div style={{ fontSize: '0.82rem', color: '#575550', marginBottom: '0.6rem' }}>Opština: {c.district}</div>
-                  <p style={{ fontSize: '0.88rem', marginBottom: '0.5rem' }}><strong>Javni prevoz:</strong> {c.transit_note}</p>
-                  <p style={{ fontSize: '0.85rem', color: '#E03C1F', fontWeight: 600 }}>Rok za pomeranje vozila: {c.tow_deadline}</p>
+                  <p style={{ fontSize: '0.88rem', marginBottom: '0.5rem' }}><strong>Javni prevoz:</strong> {c.transitNote}</p>
+                  <p style={{ fontSize: '0.85rem', color: '#E03C1F', fontWeight: 600 }}>Rok za pomeranje vozila: {c.towDeadline ? String(c.towDeadline).replace('T', ' ').slice(0, 16) : 'Nije naveden'}</p>
                 </div>
               );
             })

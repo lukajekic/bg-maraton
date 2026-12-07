@@ -1,727 +1,240 @@
---
--- PostgreSQL database dump
---
+-- Pored trase SQL schema + demo seed export (2027)
+BEGIN;
 
-\restrict x9vdadfpvhjS3BOT2mB8Z7l8hi9vIoFQuNplOMqDcuo9d8nauHnkzDdx1sEgpY0
+-- =========================================
+-- PORED TRASE - DATABASE SCHEMA
+-- PostgreSQL
+-- =========================================
 
--- Dumped from database version 19.0
--- Dumped by pg_dump version 19.0
-
-SET statement_timeout = 0;
-SET lock_timeout = 0;
-SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
-SET client_encoding = 'UTF8';
-SET standard_conforming_strings = on;
-SELECT pg_catalog.set_config('search_path', '', false);
-SET check_function_bodies = false;
-SET xmloption = content;
-SET client_min_messages = warning;
-SET row_security = off;
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
---
--- Name: cheer_points; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.cheer_points (
-    id integer NOT NULL,
-    user_id integer,
-    race_id integer,
-    title character varying(150) NOT NULL,
-    description text,
-    category character varying(100),
-    km_mark numeric(6,3),
-    lat numeric(10,7) NOT NULL,
-    lng numeric(10,7) NOT NULL,
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP
+-- 1. USERS
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'user'
+        CHECK (role IN ('user', 'admin')),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-ALTER TABLE public.cheer_points OWNER TO postgres;
-
---
--- Name: cheer_points_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
---
-
-CREATE SEQUENCE public.cheer_points_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE public.cheer_points_id_seq OWNER TO postgres;
-
---
--- Name: cheer_points_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
---
-
-ALTER SEQUENCE public.cheer_points_id_seq OWNED BY public.cheer_points.id;
-
-
---
--- Name: cheer_rsvps; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.cheer_rsvps (
-    user_id integer NOT NULL,
-    cheer_point_id integer NOT NULL
+-- 2. RACES
+CREATE TABLE IF NOT EXISTS races (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    distance_km DECIMAL(6,3) NOT NULL,
+    race_date DATE NOT NULL,
+    start_time TIME NOT NULL
 );
 
-
-ALTER TABLE public.cheer_rsvps OWNER TO postgres;
-
---
--- Name: closures; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.closures (
-    id integer NOT NULL,
-    race_id integer,
-    street_name character varying(255) NOT NULL,
-    district character varying(100),
-    closed_from timestamp without time zone NOT NULL,
-    closed_to timestamp without time zone NOT NULL,
-    transit_note text,
-    tow_deadline timestamp without time zone,
-    geojson jsonb
+-- 3. CLOSURES
+CREATE TABLE IF NOT EXISTS closures (
+    id SERIAL PRIMARY KEY,
+    race_id INTEGER REFERENCES races(id)
+        ON DELETE CASCADE,
+    street_name VARCHAR(255) NOT NULL,
+    district VARCHAR(100),
+    closed_from TIMESTAMP NOT NULL,
+    closed_to TIMESTAMP NOT NULL,
+    transit_note TEXT,
+    tow_deadline TIMESTAMP,
+    geojson JSONB,
+    lat DECIMAL(10,7) NOT NULL DEFAULT 44.8125,
+    lng DECIMAL(10,7) NOT NULL DEFAULT 20.448
 );
 
+ALTER TABLE closures ADD COLUMN IF NOT EXISTS lat DECIMAL(10,7) NOT NULL DEFAULT 44.8125;
+ALTER TABLE closures ADD COLUMN IF NOT EXISTS lng DECIMAL(10,7) NOT NULL DEFAULT 20.448;
 
-ALTER TABLE public.closures OWNER TO postgres;
-
---
--- Name: closures_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
---
-
-CREATE SEQUENCE public.closures_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE public.closures_id_seq OWNER TO postgres;
-
---
--- Name: closures_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
---
-
-ALTER SEQUENCE public.closures_id_seq OWNED BY public.closures.id;
-
-
---
--- Name: eco_logs; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.eco_logs (
-    id integer NOT NULL,
-    user_id integer,
-    race_id integer,
-    kg numeric(8,2) NOT NULL,
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT eco_logs_kg_check CHECK ((kg >= (0)::numeric))
+-- 4. CHEER POINTS
+CREATE TABLE IF NOT EXISTS cheer_points (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id)
+        ON DELETE CASCADE,
+    race_id INTEGER REFERENCES races(id)
+        ON DELETE CASCADE,
+    title VARCHAR(150) NOT NULL,
+    description TEXT,
+    category VARCHAR(100),
+    km_mark DECIMAL(6,3),
+    lat DECIMAL(10,7) NOT NULL,
+    lng DECIMAL(10,7) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-ALTER TABLE public.eco_logs OWNER TO postgres;
-
---
--- Name: eco_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
---
-
-CREATE SEQUENCE public.eco_logs_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE public.eco_logs_id_seq OWNER TO postgres;
-
---
--- Name: eco_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
---
-
-ALTER SEQUENCE public.eco_logs_id_seq OWNED BY public.eco_logs.id;
-
-
---
--- Name: races; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.races (
-    id integer NOT NULL,
-    name character varying(100) NOT NULL,
-    distance_km numeric(6,3) NOT NULL,
-    race_date date NOT NULL,
-    start_time time without time zone NOT NULL
+-- 5. CHEER RSVPS
+CREATE TABLE IF NOT EXISTS cheer_rsvps (
+    user_id INTEGER REFERENCES users(id)
+        ON DELETE CASCADE,
+    cheer_point_id INTEGER REFERENCES cheer_points(id)
+        ON DELETE CASCADE,
+    PRIMARY KEY (user_id, cheer_point_id)
 );
 
-
-ALTER TABLE public.races OWNER TO postgres;
-
---
--- Name: races_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
---
-
-CREATE SEQUENCE public.races_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE public.races_id_seq OWNER TO postgres;
-
---
--- Name: races_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
---
-
-ALTER SEQUENCE public.races_id_seq OWNED BY public.races.id;
-
-
---
--- Name: users; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.users (
-    id integer NOT NULL,
-    name character varying(100) NOT NULL,
-    email character varying(255) NOT NULL,
-    password_hash text NOT NULL,
-    role character varying(20) DEFAULT 'user'::character varying NOT NULL,
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT users_role_check CHECK (((role)::text = ANY ((ARRAY['user'::character varying, 'admin'::character varying])::text[])))
+-- 6. VOLUNTEER SHIFTS
+CREATE TABLE IF NOT EXISTS volunteer_shifts (
+    id SERIAL PRIMARY KEY,
+    race_id INTEGER REFERENCES races(id)
+        ON DELETE CASCADE,
+    title VARCHAR(150) NOT NULL,
+    location VARCHAR(255) NOT NULL,
+    starts_at TIMESTAMP NOT NULL,
+    ends_at TIMESTAMP NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity >= 0),
+    description TEXT
 );
 
-
-ALTER TABLE public.users OWNER TO postgres;
-
---
--- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
---
-
-CREATE SEQUENCE public.users_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE public.users_id_seq OWNER TO postgres;
-
---
--- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
---
-
-ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
-
-
---
--- Name: volunteer_applications; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.volunteer_applications (
-    id integer NOT NULL,
-    shift_id integer,
-    user_id integer,
-    phone character varying(30) NOT NULL,
-    tshirt_size character varying(10),
-    experience character varying(500),
-    motivation text,
-    consent boolean DEFAULT false NOT NULL,
-    status character varying(20) DEFAULT 'pending'::character varying NOT NULL,
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT volunteer_applications_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying])::text[])))
+-- 7. VOLUNTEER APPLICATIONS
+CREATE TABLE IF NOT EXISTS volunteer_applications (
+    id SERIAL PRIMARY KEY,
+    shift_id INTEGER REFERENCES volunteer_shifts(id)
+        ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id)
+        ON DELETE CASCADE,
+    phone VARCHAR(30) NOT NULL,
+    tshirt_size VARCHAR(10),
+    experience VARCHAR(30),
+    motivation TEXT,
+    consent BOOLEAN NOT NULL DEFAULT FALSE,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'approved', 'rejected')),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (shift_id, user_id)
 );
 
-
-ALTER TABLE public.volunteer_applications OWNER TO postgres;
-
---
--- Name: volunteer_applications_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
---
-
-CREATE SEQUENCE public.volunteer_applications_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE public.volunteer_applications_id_seq OWNER TO postgres;
-
---
--- Name: volunteer_applications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
---
-
-ALTER SEQUENCE public.volunteer_applications_id_seq OWNED BY public.volunteer_applications.id;
-
-
---
--- Name: volunteer_shifts; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.volunteer_shifts (
-    id integer NOT NULL,
-    race_id integer,
-    title character varying(150) NOT NULL,
-    location character varying(255) NOT NULL,
-    starts_at timestamp without time zone NOT NULL,
-    ends_at timestamp without time zone NOT NULL,
-    capacity integer NOT NULL,
-    description text,
-    CONSTRAINT volunteer_shifts_capacity_check CHECK ((capacity >= 0))
+-- 8. ECO LOGS (OPTIONAL)
+CREATE TABLE IF NOT EXISTS eco_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id)
+        ON DELETE CASCADE,
+    race_id INTEGER REFERENCES races(id)
+        ON DELETE CASCADE,
+    kg DECIMAL(8,2) NOT NULL CHECK (kg >= 0),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-ALTER TABLE public.volunteer_shifts OWNER TO postgres;
-
---
--- Name: volunteer_shifts_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
---
-
-CREATE SEQUENCE public.volunteer_shifts_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE public.volunteer_shifts_id_seq OWNER TO postgres;
-
---
--- Name: volunteer_shifts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
---
-
-ALTER SEQUENCE public.volunteer_shifts_id_seq OWNED BY public.volunteer_shifts.id;
-
-
---
--- Name: cheer_points id; Type: DEFAULT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.cheer_points ALTER COLUMN id SET DEFAULT nextval('public.cheer_points_id_seq'::regclass);
-
-
---
--- Name: closures id; Type: DEFAULT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.closures ALTER COLUMN id SET DEFAULT nextval('public.closures_id_seq'::regclass);
-
-
---
--- Name: eco_logs id; Type: DEFAULT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.eco_logs ALTER COLUMN id SET DEFAULT nextval('public.eco_logs_id_seq'::regclass);
-
-
---
--- Name: races id; Type: DEFAULT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.races ALTER COLUMN id SET DEFAULT nextval('public.races_id_seq'::regclass);
-
-
---
--- Name: users id; Type: DEFAULT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
-
-
---
--- Name: volunteer_applications id; Type: DEFAULT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.volunteer_applications ALTER COLUMN id SET DEFAULT nextval('public.volunteer_applications_id_seq'::regclass);
-
-
---
--- Name: volunteer_shifts id; Type: DEFAULT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.volunteer_shifts ALTER COLUMN id SET DEFAULT nextval('public.volunteer_shifts_id_seq'::regclass);
-
-
---
--- Data for Name: cheer_points; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-COPY public.cheer_points (id, user_id, race_id, title, description, category, km_mark, lat, lng, created_at) FROM stdin;
-5	1	3	Navijanje na Slaviji	DEMO PODATAK — istorijski primer za 2026. Podrška trkačima	music	5.000	44.8025000	20.4651000	2026-12-06 11:20:35.609906
-6	1	3	Navijanje kod Hrama	DEMO PODATAK — istorijski primer za 2026. Muzika i podrška	music	10.000	44.7983000	20.4687000	2026-12-06 11:20:35.609906
-7	1	4	Navijanje na Terazijama	DEMO PODATAK — istorijski primer za 2026. Podrška učesnicima	cheering	3.000	44.8125000	20.4612000	2026-12-06 11:20:35.609906
-8	1	3	Muzički punkt kod Hrama	DEMO PODATAK — istorijski primer za 2026. Muzika i podrška učesnicima.	music	10.000	44.7980000	20.4687000	2026-12-06 15:33:31.729423
-9	1	3	Navijanje kod Slavije	DEMO PODATAK — istorijski primer za 2026. Mesto za podršku trkačima u blizini kružnog toka.	cheering	5.000	44.8028000	20.4651000	2026-12-06 15:33:31.729423
-10	1	4	Podrška kod Terazija	DEMO PODATAK — istorijski primer za 2026. Navijači bodre učesnike trke.	cheering	4.000	44.8125000	20.4612000	2026-12-06 15:33:31.729423
-11	1	4	Navijanje na Trgu Republike	DEMO PODATAK — istorijski primer za 2026. Centralno mesto za okupljanje navijača.	cheering	2.000	44.8167000	20.4609000	2026-12-06 15:33:31.729423
-12	1	5	Muzički punkt na Novom Beogradu	DEMO PODATAK — istorijski primer za 2026. Muzika i navijanje duž trase.	music	25.000	44.8150000	20.4300000	2026-12-06 15:33:31.729423
-\.
-
-
---
--- Data for Name: cheer_rsvps; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-COPY public.cheer_rsvps (user_id, cheer_point_id) FROM stdin;
-\.
-
-
---
--- Data for Name: closures; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-COPY public.closures (id, race_id, street_name, district, closed_from, closed_to, transit_note, tow_deadline, geojson) FROM stdin;
-3	3	Bulevar kralja Aleksandra	Vračar	2026-04-18 08:00:00	2026-04-18 14:00:00	DEMO PODATAK — istorijski primer za 2026. Izmenjene trase autobusa	2026-04-18 06:00:00	\N
-4	3	Kneza Miloša	Savski venac	2026-04-18 07:00:00	2026-04-18 15:00:00	DEMO PODATAK — istorijski primer za 2026. Saobraćaj obustavljen	2026-04-18 05:00:00	\N
-5	5	Nemanjina	Savski venac	2026-04-19 06:00:00	2026-04-19 15:00:00	DEMO PODATAK — istorijski primer za 2026. Preusmeren javni prevoz	2026-04-19 04:00:00	\N
-6	3	Kralja Milana	Vračar	2026-04-18 08:00:00	2026-04-18 13:00:00	DEMO PODATAK — istorijski primer za 2026. Izmena javnog prevoza	2026-04-18 06:00:00	\N
-7	3	Resavska	Vračar	2026-04-18 08:00:00	2026-04-18 14:00:00	DEMO PODATAK — istorijski primer za 2026. Ulica zatvorena za saobraćaj	2026-04-18 06:00:00	\N
-8	4	Terazije	Stari grad	2026-04-18 16:00:00	2026-04-18 20:00:00	DEMO PODATAK — istorijski primer za 2026. Preusmeravanje autobusa	2026-04-18 14:00:00	\N
-9	4	Kolarčeva	Stari grad	2026-04-18 16:00:00	2026-04-18 20:00:00	DEMO PODATAK — istorijski primer za 2026. Izmena saobraćaja	2026-04-18 14:00:00	\N
-10	5	Nemanjina	Savski venac	2026-04-19 06:00:00	2026-04-19 15:00:00	DEMO PODATAK — istorijski primer za 2026. Zatvaranje ulice	2026-04-19 04:00:00	\N
-11	3	Makenzijeva	Vračar	2026-04-18 07:00:00	2026-04-18 14:00:00	DEMO PODATAK — istorijski primer za 2026. Preusmeren javni prevoz	2026-04-18 05:00:00	\N
-12	3	Beogradska	Vračar	2026-04-18 07:00:00	2026-04-18 14:00:00	DEMO PODATAK — istorijski primer za 2026. Obustavljen saobraćaj	2026-04-18 05:00:00	\N
-13	3	Bulevar oslobođenja	Vračar	2026-04-18 07:00:00	2026-04-18 14:00:00	DEMO PODATAK — istorijski primer za 2026. Izmenjene trase javnog prevoza	2026-04-18 05:00:00	\N
-14	4	Vasina	Stari grad	2026-04-18 16:00:00	2026-04-18 21:00:00	DEMO PODATAK — istorijski primer za 2026. Preusmeren javni prevoz	2026-04-18 14:00:00	\N
-15	4	Knez Mihailova	Stari grad	2026-04-18 16:00:00	2026-04-18 21:00:00	DEMO PODATAK — istorijski primer za 2026. Zona ograničenog saobraćaja	2026-04-18 14:00:00	\N
-16	4	Francuska	Stari grad	2026-04-18 16:00:00	2026-04-18 21:00:00	DEMO PODATAK — istorijski primer za 2026. Saobraćaj obustavljen	2026-04-18 14:00:00	\N
-17	4	Makedonska	Stari grad	2026-04-18 16:00:00	2026-04-18 21:00:00	DEMO PODATAK — istorijski primer za 2026. Izmenjene trase autobusa	2026-04-18 14:00:00	\N
-18	5	Zemunski put	Savski venac	2026-04-19 06:00:00	2026-04-19 15:00:00	DEMO PODATAK — istorijski primer za 2026. Preusmeren javni prevoz	2026-04-19 04:00:00	\N
-19	5	Brankova	Savski venac	2026-04-19 06:00:00	2026-04-19 15:00:00	DEMO PODATAK — istorijski primer za 2026. Saobraćaj obustavljen	2026-04-19 04:00:00	\N
-20	5	Bulevar Nikole Tesle	Novi Beograd	2026-04-19 06:00:00	2026-04-19 15:00:00	DEMO PODATAK — istorijski primer za 2026. Izmenjene trase autobusa	2026-04-19 04:00:00	\N
-21	5	Savska	Savski venac	2026-04-19 06:00:00	2026-04-19 15:00:00	DEMO PODATAK — istorijski primer za 2026. Primer izmene saobraćaja za potrebe demonstracije	2026-04-19 04:00:00	\N
-22	5	Bulevar vojvode Mišića	Savski venac	2026-04-19 06:00:00	2026-04-19 15:00:00	DEMO PODATAK — istorijski primer za 2026. Primer izmene saobraćaja za potrebe demonstracije	2026-04-19 04:00:00	\N
-\.
-
-
---
--- Data for Name: eco_logs; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-COPY public.eco_logs (id, user_id, race_id, kg, created_at) FROM stdin;
-\.
-
-
---
--- Data for Name: races; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-COPY public.races (id, name, distance_km, race_date, start_time) FROM stdin;
-3	Polumaraton	21.097	2026-04-18	09:00:00
-4	Trka na 10 km	10.000	2026-04-18	18:00:00
-5	Maraton	42.195	2026-04-19	08:00:00
-\.
-
-
---
--- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-COPY public.users (id, name, email, password_hash, role, created_at) FROM stdin;
-1	Test Korisnik	test@example.com	$2b$10$V/3lLGEo8CvKwysC3g1Gye9UbhE6GZEyJzbOmqa/ZV2NPOwt5uYie	user	2026-12-05 11:15:15.867639
-2	Test Korisnik	test.volonter2@example.com	$2b$10$a9n.LRDYSV6ZVjE97KBGmefj2ut9pyY3jNyeOHfeVmnEHDPCxrWXi	admin	2026-12-05 15:56:34.194947
-\.
-
-
---
--- Data for Name: volunteer_applications; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-COPY public.volunteer_applications (id, shift_id, user_id, phone, tshirt_size, experience, motivation, consent, status, created_at) FROM stdin;
-\.
-
-
---
--- Data for Name: volunteer_shifts; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-COPY public.volunteer_shifts (id, race_id, title, location, starts_at, ends_at, capacity, description) FROM stdin;
-5	3	Pomoć na startu	Slavija	2026-04-18 07:00:00	2026-04-18 11:00:00	20	DEMO PODATAK — istorijski primer za 2026. Pomoć organizatorima
-6	3	Informacije za trkače	Trg Republike	2026-04-18 08:00:00	2026-04-18 14:00:00	10	DEMO PODATAK — istorijski primer za 2026. Davanje informacija
-7	4	Usmeravanje učesnika	Terazije	2026-04-18 16:00:00	2026-04-18 20:00:00	12	DEMO PODATAK — istorijski primer za 2026. Usmeravanje trkača
-8	3	Podela vode	Slavija	2026-04-18 08:00:00	2026-04-18 13:00:00	12	DEMO PODATAK — istorijski primer za 2026. Podela vode i osveženja polumaratoncima.
-9	4	Informacije za učesnike	Trg Republike	2026-04-18 16:00:00	2026-04-18 20:00:00	10	DEMO PODATAK — istorijski primer za 2026. Pružanje informacija i pomoć učesnicima trke na 10 km.
-10	5	Usmeravanje učesnika	Novi Beograd	2026-04-19 07:00:00	2026-04-19 13:00:00	15	DEMO PODATAK — istorijski primer za 2026. Usmeravanje maratonaca i pomoć na trasi.
-\.
-
-
---
--- Name: cheer_points_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
---
-
-SELECT pg_catalog.setval('public.cheer_points_id_seq', 12, true);
-
-
---
--- Name: closures_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
---
-
-SELECT pg_catalog.setval('public.closures_id_seq', 22, true);
-
-
---
--- Name: eco_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
---
-
-SELECT pg_catalog.setval('public.eco_logs_id_seq', 1, false);
-
-
---
--- Name: races_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
---
-
-SELECT pg_catalog.setval('public.races_id_seq', 5, true);
-
-
---
--- Name: users_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
---
-
-SELECT pg_catalog.setval('public.users_id_seq', 6, true);
-
-
---
--- Name: volunteer_applications_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
---
-
-SELECT pg_catalog.setval('public.volunteer_applications_id_seq', 3, true);
-
-
---
--- Name: volunteer_shifts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
---
-
-SELECT pg_catalog.setval('public.volunteer_shifts_id_seq', 10, true);
-
-
---
--- Name: cheer_points cheer_points_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.cheer_points
-    ADD CONSTRAINT cheer_points_pkey PRIMARY KEY (id);
-
-
---
--- Name: cheer_rsvps cheer_rsvps_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.cheer_rsvps
-    ADD CONSTRAINT cheer_rsvps_pkey PRIMARY KEY (user_id, cheer_point_id);
-
-
---
--- Name: closures closures_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.closures
-    ADD CONSTRAINT closures_pkey PRIMARY KEY (id);
-
-
---
--- Name: eco_logs eco_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.eco_logs
-    ADD CONSTRAINT eco_logs_pkey PRIMARY KEY (id);
-
-
---
--- Name: races races_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.races
-    ADD CONSTRAINT races_pkey PRIMARY KEY (id);
-
-
---
--- Name: users users_email_key; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.users
-    ADD CONSTRAINT users_email_key UNIQUE (email);
-
-
---
--- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.users
-    ADD CONSTRAINT users_pkey PRIMARY KEY (id);
-
-
---
--- Name: volunteer_applications volunteer_applications_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.volunteer_applications
-    ADD CONSTRAINT volunteer_applications_pkey PRIMARY KEY (id);
-
-
---
--- Name: volunteer_applications volunteer_applications_shift_id_user_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.volunteer_applications
-    ADD CONSTRAINT volunteer_applications_shift_id_user_id_key UNIQUE (shift_id, user_id);
-
-
---
--- Name: volunteer_shifts volunteer_shifts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.volunteer_shifts
-    ADD CONSTRAINT volunteer_shifts_pkey PRIMARY KEY (id);
-
-
---
--- Name: idx_applications_shift; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_applications_shift ON public.volunteer_applications USING btree (shift_id);
-
-
---
--- Name: idx_applications_user; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_applications_user ON public.volunteer_applications USING btree (user_id);
-
-
---
--- Name: idx_cheer_points_race; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_cheer_points_race ON public.cheer_points USING btree (race_id);
-
-
---
--- Name: idx_closures_race; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_closures_race ON public.closures USING btree (race_id);
-
-
---
--- Name: idx_closures_street; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_closures_street ON public.closures USING btree (street_name);
-
-
---
--- Name: idx_shifts_race; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_shifts_race ON public.volunteer_shifts USING btree (race_id);
-
-
---
--- Name: cheer_points cheer_points_race_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.cheer_points
-    ADD CONSTRAINT cheer_points_race_id_fkey FOREIGN KEY (race_id) REFERENCES public.races(id) ON DELETE CASCADE;
-
-
---
--- Name: cheer_points cheer_points_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.cheer_points
-    ADD CONSTRAINT cheer_points_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
-
---
--- Name: cheer_rsvps cheer_rsvps_cheer_point_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.cheer_rsvps
-    ADD CONSTRAINT cheer_rsvps_cheer_point_id_fkey FOREIGN KEY (cheer_point_id) REFERENCES public.cheer_points(id) ON DELETE CASCADE;
-
-
---
--- Name: cheer_rsvps cheer_rsvps_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.cheer_rsvps
-    ADD CONSTRAINT cheer_rsvps_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
-
---
--- Name: closures closures_race_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.closures
-    ADD CONSTRAINT closures_race_id_fkey FOREIGN KEY (race_id) REFERENCES public.races(id) ON DELETE CASCADE;
-
-
---
--- Name: eco_logs eco_logs_race_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.eco_logs
-    ADD CONSTRAINT eco_logs_race_id_fkey FOREIGN KEY (race_id) REFERENCES public.races(id) ON DELETE CASCADE;
-
-
---
--- Name: eco_logs eco_logs_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.eco_logs
-    ADD CONSTRAINT eco_logs_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
-
---
--- Name: volunteer_applications volunteer_applications_shift_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.volunteer_applications
-    ADD CONSTRAINT volunteer_applications_shift_id_fkey FOREIGN KEY (shift_id) REFERENCES public.volunteer_shifts(id) ON DELETE CASCADE;
-
-
---
--- Name: volunteer_applications volunteer_applications_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.volunteer_applications
-    ADD CONSTRAINT volunteer_applications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
-
---
--- Name: volunteer_shifts volunteer_shifts_race_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.volunteer_shifts
-    ADD CONSTRAINT volunteer_shifts_race_id_fkey FOREIGN KEY (race_id) REFERENCES public.races(id) ON DELETE CASCADE;
-
-
---
--- PostgreSQL database dump complete
---
-
-\unrestrict x9vdadfpvhjS3BOT2mB8Z7l8hi9vIoFQuNplOMqDcuo9d8nauHnkzDdx1sEgpY0
-
+-- =========================================
+-- INDEXES
+-- =========================================
+
+CREATE INDEX IF NOT EXISTS idx_closures_race
+ON closures(race_id);
+
+CREATE INDEX IF NOT EXISTS idx_closures_street
+ON closures(street_name);
+
+CREATE INDEX IF NOT EXISTS idx_cheer_points_race
+ON cheer_points(race_id);
+
+CREATE INDEX IF NOT EXISTS idx_shifts_race
+ON volunteer_shifts(race_id);
+
+CREATE INDEX IF NOT EXISTS idx_applications_user
+ON volunteer_applications(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_applications_shift
+ON volunteer_applications(shift_id);
+-- PRIMER PODATAKA za demonstraciju 2027. godine; nije zvaničan raspored.
+
+INSERT INTO users (id, name, email, password_hash, role) VALUES
+(1, 'Demo Administrator', 'admin@poredtrase.rs', '$2b$10$btPI9lng2P5X.cP3QaOKzezTWEY30j3/WhLrC5Xa6JsxNFE1oCjMW', 'admin'),
+(2, 'Demo Korisnik', 'korisnik@poredtrase.rs', '$2b$10$.bMRS/2wIEIqEfXNkeXJiu.WHPFDoDwF1vQkEebbapxxy2OocM2tu', 'user')
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    email = EXCLUDED.email,
+    password_hash = EXCLUDED.password_hash,
+    role = EXCLUDED.role;
+
+INSERT INTO races (id, name, distance_km, race_date, start_time) VALUES
+(1, 'Polumaraton', 21.097, '2027-04-17', '09:00'),
+(2, 'Trka na 10 km', 10.000, '2027-04-17', '18:00'),
+(3, 'Maraton', 42.195, '2027-04-18', '08:00')
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    distance_km = EXCLUDED.distance_km,
+    race_date = EXCLUDED.race_date,
+    start_time = EXCLUDED.start_time;
+
+INSERT INTO closures
+(id, race_id, street_name, district, closed_from, closed_to, transit_note, tow_deadline, lat, lng)
+VALUES
+(1,1,'Kralja Milana','Vračar','2027-04-17 06:00','2027-04-17 15:30','PRIMER 2027 — Izmene trolejbuskih linija.','2027-04-16 22:00',44.8087000,20.4658000),
+(2,1,'Bulevar kralja Aleksandra','Palilula','2027-04-17 06:30','2027-04-17 14:00','PRIMER 2027 — Tramvaji preusmereni.','2027-04-16 22:00',44.8091000,20.4712000),
+(3,1,'Savska ulica','Savski venac','2027-04-17 07:00','2027-04-17 14:30','PRIMER 2027 — Linije 36, 51 i 511 preusmerene.','2027-04-16 21:00',44.8095000,20.4485000),
+(4,1,'Brankov most','Novi Beograd','2027-04-17 07:30','2027-04-17 14:00','PRIMER 2027 — Očekuje se obustava saobraćaja.','2027-04-16 22:00',44.8148000,20.4312000),
+(5,1,'Terazije','Stari grad','2027-04-17 07:00','2027-04-17 13:00','PRIMER 2027 — Pristup pešacima kroz prolaze.','2027-04-16 22:00',44.8124000,20.4631000),
+(6,1,'Kneza Miloša','Savski venac','2027-04-17 07:00','2027-04-17 15:00','PRIMER 2027 — Saobraćaj obustavljen.','2027-04-16 21:00',44.8073000,20.4605000),
+(7,1,'Nemanjina','Savski venac','2027-04-17 06:30','2027-04-17 14:30','PRIMER 2027 — Javni prevoz izmenjen.','2027-04-16 21:00',44.8054000,20.4538000),
+(8,1,'Resavska','Vračar','2027-04-17 07:00','2027-04-17 14:00','PRIMER 2027 — Ulica zatvorena za saobraćaj.','2027-04-16 22:00',44.8039000,20.4688000),
+(9,1,'Makenzijeva','Vračar','2027-04-17 07:00','2027-04-17 14:00','PRIMER 2027 — Linije javnog prevoza preusmerene.','2027-04-16 22:00',44.7975000,20.4736000),
+(10,1,'Beogradska','Vračar','2027-04-17 07:00','2027-04-17 14:00','PRIMER 2027 — Saobraćaj obustavljen.','2027-04-16 22:00',44.8011000,20.4705000),
+(11,1,'Bulevar oslobođenja','Vračar','2027-04-17 07:00','2027-04-17 14:00','PRIMER 2027 — Izmena trase javnog prevoza.','2027-04-16 22:00',44.7986000,20.4666000),
+(12,1,'Vasina','Stari grad','2027-04-17 08:00','2027-04-17 13:00','PRIMER 2027 — Saobraćaj preusmeren.','2027-04-16 22:00',44.8160000,20.4610000),
+(13,2,'Kolarčeva','Stari grad','2027-04-17 16:00','2027-04-17 20:30','PRIMER 2027 — Autobuske linije preusmerene.','2027-04-17 14:00',44.8159000,20.4604000),
+(14,2,'Francuska','Stari grad','2027-04-17 16:00','2027-04-17 21:00','PRIMER 2027 — Privremena izmena režima saobraćaja.','2027-04-17 14:00',44.8180000,20.4630000),
+(15,2,'Makedonska','Stari grad','2027-04-17 16:00','2027-04-17 21:00','PRIMER 2027 — Saobraćaj obustavljen.','2027-04-17 14:00',44.8174000,20.4636000),
+(16,2,'Ušće','Novi Beograd','2027-04-17 16:30','2027-04-17 20:30','PRIMER 2027 — Večernja trka, linije preusmerene.','2027-04-17 14:00',44.8221000,20.4368000),
+(17,3,'Zemunski put','Savski venac','2027-04-18 06:00','2027-04-18 15:00','PRIMER 2027 — Zatvaranje ulice uz trasu.','2027-04-17 22:00',44.8083000,20.4489000),
+(18,3,'Brankova','Savski venac','2027-04-18 06:00','2027-04-18 15:00','PRIMER 2027 — Saobraćaj obustavljen.','2027-04-17 22:00',44.8138000,20.4569000),
+(19,3,'Bulevar Nikole Tesle','Novi Beograd','2027-04-18 06:00','2027-04-18 15:00','PRIMER 2027 — Izmenjene trase autobusa.','2027-04-17 22:00',44.8230000,20.4330000),
+(20,3,'Bulevar Mihajla Pupina','Novi Beograd','2027-04-18 07:00','2027-04-18 14:00','PRIMER 2027 — Saobraćaj preusmeren.','2027-04-17 22:00',44.8205000,20.4150000),
+(21,3,'Bulevar umetnosti','Novi Beograd','2027-04-18 07:00','2027-04-18 14:00','PRIMER 2027 — Privremena obustava saobraćaja.','2027-04-17 22:00',44.8142000,20.4021000),
+(22,3,'Hercegovačka','Savski venac','2027-04-18 06:30','2027-04-18 14:30','PRIMER 2027 — Lokalni prilazi uz trasu zatvoreni.','2027-04-17 21:00',44.8086000,20.4498000),
+(23,3,'Bulevar vojvode Mišića','Savski venac','2027-04-18 06:30','2027-04-18 15:00','PRIMER 2027 — Primer izmene saobraćaja za demonstraciju.','2027-04-17 21:00',44.7959000,20.4494000),
+(24,3,'Knez Mihailova','Stari grad','2027-04-18 07:00','2027-04-18 13:00','PRIMER 2027 — Pešačka zona i prelazi uz trasu.','2027-04-17 22:00',44.8170000,20.4580000)
+ON CONFLICT (id) DO UPDATE SET
+    race_id = EXCLUDED.race_id, street_name = EXCLUDED.street_name,
+    district = EXCLUDED.district, closed_from = EXCLUDED.closed_from,
+    closed_to = EXCLUDED.closed_to, transit_note = EXCLUDED.transit_note,
+    tow_deadline = EXCLUDED.tow_deadline, lat = EXCLUDED.lat, lng = EXCLUDED.lng;
+
+INSERT INTO cheer_points
+(id, user_id, race_id, title, description, category, km_mark, lat, lng)
+VALUES
+(1,2,1,'Bubnjevi kod Slavije','PRIMER 2027 — Okupljanje kod fontane, uz muziku i transparente.','Muzika i buka',3.5,44.8021000,20.4664000),
+(2,2,1,'Porodična zona na Terazijama','PRIMER 2027 — Prostor za porodice i podršku učesnicima.','Porodična zona',2.2,44.8124000,20.4631000),
+(3,1,3,'Navijanje na Brankovom mostu','PRIMER 2027 — Podrška trkačima na usponu.','Podrška na usponu',38.0,44.8148000,20.4312000),
+(4,2,1,'Transparenti kod Hrama','PRIMER 2027 — Okupljanje prijatelja i porodice.','Porodična zona',5.0,44.7983000,20.4687000),
+(5,2,3,'Osveženje na Savskom trgu','PRIMER 2027 — Voda i podrška uz ogradu.','Osveženje i transparenti',12.0,44.8054000,20.4538000),
+(6,1,2,'Muzika na Trgu Republike','PRIMER 2027 — Navijačka zona za trku na 10 km.','Muzika i buka',1.0,44.8162000,20.4605000),
+(7,2,3,'Podrška kod Beograda na vodi','PRIMER 2027 — Okupljanje duž nove deonice.','Osveženje i transparenti',8.2,44.8095000,20.4485000),
+(8,2,1,'Navijači kod Ušća','PRIMER 2027 — Bodrenje uz prelaz preko reke.','Podrška na usponu',15.0,44.8221000,20.4368000),
+(9,1,3,'Završna zona kod cilja','PRIMER 2027 — Podrška poslednjim kilometrima.','Porodična zona',41.0,44.8162000,20.4605000)
+ON CONFLICT (id) DO UPDATE SET
+    user_id = EXCLUDED.user_id, race_id = EXCLUDED.race_id,
+    title = EXCLUDED.title, description = EXCLUDED.description,
+    category = EXCLUDED.category, km_mark = EXCLUDED.km_mark,
+    lat = EXCLUDED.lat, lng = EXCLUDED.lng;
+
+INSERT INTO volunteer_shifts
+(id, race_id, title, location, starts_at, ends_at, capacity, description)
+VALUES
+(1,1,'Okrepna stanica — Slavija','Slavija','2027-04-17 07:30','2027-04-17 13:00',25,'PRIMER 2027 — Podela vode i održavanje zone.'),
+(2,1,'Informacije za učesnike','Trg Republike','2027-04-17 08:00','2027-04-17 14:00',12,'PRIMER 2027 — Pomoć učesnicima i posetiocima.'),
+(3,2,'Usmeravanje publike','Terazije','2027-04-17 16:00','2027-04-17 20:30',10,'PRIMER 2027 — Pomoć pri prelasku označenih koridora.'),
+(4,3,'Podela vode','Beograd na vodi','2027-04-18 07:00','2027-04-18 13:00',18,'PRIMER 2027 — Podela vode i osveženja.'),
+(5,3,'Eko tim','Trg Republike','2027-04-18 07:30','2027-04-18 14:00',14,'PRIMER 2027 — Prikupljanje i razvrstavanje ambalaže.'),
+(6,3,'Usmeravanje učesnika','Novi Beograd','2027-04-18 07:00','2027-04-18 13:00',16,'PRIMER 2027 — Informacije i usmeravanje trkača.'),
+(7,3,'Pomoć na cilju','Trg Republike','2027-04-18 08:00','2027-04-18 15:00',20,'PRIMER 2027 — Podrška učesnicima na cilju.')
+ON CONFLICT (id) DO UPDATE SET
+    race_id = EXCLUDED.race_id, title = EXCLUDED.title,
+    location = EXCLUDED.location, starts_at = EXCLUDED.starts_at,
+    ends_at = EXCLUDED.ends_at, capacity = EXCLUDED.capacity,
+    description = EXCLUDED.description;
+
+INSERT INTO volunteer_applications
+(id, shift_id, user_id, phone, tshirt_size, experience, motivation, consent, status)
+VALUES
+(1,1,2,'0641234567','M','do_1_god','PRIMER 2027 — Želim da pomognem trkačima na okrepnoj stanici.',TRUE,'pending')
+ON CONFLICT (id) DO UPDATE SET
+    shift_id = EXCLUDED.shift_id, user_id = EXCLUDED.user_id,
+    phone = EXCLUDED.phone, tshirt_size = EXCLUDED.tshirt_size,
+    experience = EXCLUDED.experience, motivation = EXCLUDED.motivation,
+    consent = EXCLUDED.consent, status = EXCLUDED.status;
+
+SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT MAX(id) FROM users));
+SELECT setval(pg_get_serial_sequence('races', 'id'), (SELECT MAX(id) FROM races));
+SELECT setval(pg_get_serial_sequence('closures', 'id'), (SELECT MAX(id) FROM closures));
+SELECT setval(pg_get_serial_sequence('cheer_points', 'id'), (SELECT MAX(id) FROM cheer_points));
+SELECT setval(pg_get_serial_sequence('volunteer_shifts', 'id'), (SELECT MAX(id) FROM volunteer_shifts));
+SELECT setval(pg_get_serial_sequence('volunteer_applications', 'id'), (SELECT MAX(id) FROM volunteer_applications));
+COMMIT;

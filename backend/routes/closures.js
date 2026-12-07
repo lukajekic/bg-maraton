@@ -5,6 +5,8 @@ const pool = require("../db");
 
 const authenticateToken = require("../middleware/auth");
 const requireAdmin = require("../middleware/admin");
+const validate = require("../middleware/validate");
+const { closure: closureSchema } = require("../validation");
 
 // GET - sva zatvaranja
 router.get("/", async (req, res) => {
@@ -54,30 +56,23 @@ router.get("/:id", async (req, res) => {
 });
 
 // POST - dodavanje zatvaranja (samo admin)
-router.post("/", authenticateToken, requireAdmin, async (req, res) => {
+router.post("/", authenticateToken, requireAdmin, validate(closureSchema), async (req, res) => {
     try {
         const {
-            race_id, street_name, district,
-            closed_from, closed_to, transit_note,
-            tow_deadline, geojson
-        } = req.body;
-
-        if (!race_id || !street_name || !closed_from || !closed_to) {
-            return res.status(400).json({
-                error: "Obavezna polja nisu popunjena."
-            });
-        }
+            race_id, street_name, district, closed_from, closed_to,
+            transit_note, tow_deadline, geojson, lat, lng
+        } = req.validated;
 
         const result = await pool.query(
             `INSERT INTO closures
             (race_id, street_name, district, closed_from,
-             closed_to, transit_note, tow_deadline, geojson)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+             closed_to, transit_note, tow_deadline, geojson, lat, lng)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
             RETURNING *`,
             [
                 race_id, street_name, district,
                 closed_from, closed_to, transit_note,
-                tow_deadline, geojson ? JSON.stringify(geojson) : null
+                tow_deadline, geojson ? JSON.stringify(geojson) : null, lat, lng
             ]
         );
 
@@ -89,13 +84,12 @@ router.post("/", authenticateToken, requireAdmin, async (req, res) => {
 });
 
 // PUT - izmena zatvaranja (samo admin)
-router.put("/:id", authenticateToken, requireAdmin, async (req, res) => {
+router.put("/:id", authenticateToken, requireAdmin, validate(closureSchema), async (req, res) => {
     try {
         const {
-            race_id, street_name, district,
-            closed_from, closed_to, transit_note,
-            tow_deadline, geojson
-        } = req.body;
+            race_id, street_name, district, closed_from, closed_to,
+            transit_note, tow_deadline, geojson, lat, lng
+        } = req.validated;
 
         const result = await pool.query(
             `UPDATE closures SET
@@ -106,13 +100,15 @@ router.put("/:id", authenticateToken, requireAdmin, async (req, res) => {
             closed_to = $5,
             transit_note = $6,
             tow_deadline = $7,
-            geojson = $8
-            WHERE id = $9
+            geojson = $8,
+            lat = $9,
+            lng = $10
+            WHERE id = $11
             RETURNING *`,
             [
                 race_id, street_name, district,
                 closed_from, closed_to, transit_note,
-                tow_deadline, geojson ? JSON.stringify(geojson) : null,
+                tow_deadline, geojson ? JSON.stringify(geojson) : null, lat, lng,
                 req.params.id
             ]
         );
