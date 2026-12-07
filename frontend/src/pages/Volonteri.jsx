@@ -1,28 +1,38 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { RACES } from '../data/mockData';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { validateVolunteerForm } from '../utils/validation';
 
-export default function Volonteri({ shifts, onSubmitApplication, role, showToast }) {
+export default function Volonteri({ shifts, races, user, onSubmitApplication }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [form, setForm] = useState({
-    fullName: '',
-    email: '',
+    fullName: user?.name || '',
+    email: user?.email || '',
     phone: '',
-    shiftId: String(shifts[0]?.id || ''),
+    shiftId: searchParams.get('shift') || String(shifts.find((shift) => shift.availablePlaces > 0)?.id || ''),
     tshirtSize: 'M',
     experience: 'nema',
     motivation: '',
     consent: false
   });
   const [touched, setTouched] = useState({});
+  const [submissionError, setSubmissionError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const errors = validateVolunteerForm(form, shifts);
   const isValid = Object.keys(errors).length === 0;
 
+  React.useEffect(() => {
+    if (user) setForm((current) => ({ ...current, fullName: user.name, email: user.email }));
+  }, [user]);
+  React.useEffect(() => {
+    const shiftId = searchParams.get('shift');
+    if (shiftId) setForm((current) => ({ ...current, shiftId }));
+  }, [searchParams]);
+
   const handleBlur = (field) => setTouched((prev) => ({ ...prev, [field]: true }));
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setTouched({
       fullName: true,
@@ -36,21 +46,32 @@ export default function Volonteri({ shifts, onSubmitApplication, role, showToast
     });
     if (!isValid) return;
 
-    onSubmitApplication(form);
-    showToast('Prijava za volontiranje je uspešno evidentirana.');
-    navigate('/moje-prijave');
+    setSubmissionError('');
+    setSubmitting(true);
+    try {
+      await onSubmitApplication(form);
+      navigate('/moje-prijave');
+    } catch (error) {
+      setSubmissionError(error.message || 'Prijava nije poslata. Pokušajte ponovo.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="container" style={{ paddingTop: '2rem' }}>
       <span className="badge badge-green">VOLONTERSKI CENTAR</span>
       <h1 style={{ fontSize: '1.9rem', margin: '0.4rem 0 1.25rem' }}>Slobodne smene i prijava volontera</h1>
+      {!user && <div className="card" role="status" style={{ marginBottom: '1rem' }}>
+        Za prijavu na smenu potreban je nalog. <Link to="/prijava">Prijavite se</Link> ili <Link to="/registracija">registrujte</Link> nalog.
+      </div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {shifts.length === 0 && <div className="card">Trenutno nema objavljenih smena.</div>}
           {shifts.map((s) => {
-            const race = RACES.find((r) => r.id === s.race_id);
-            const free = Math.max(0, s.capacity - s.filled);
+            const race = races.find((r) => String(r.id) === String(s.raceId));
+            const free = Number(s.availablePlaces || 0);
             return (
               <div key={s.id} className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -61,7 +82,7 @@ export default function Volonteri({ shifts, onSubmitApplication, role, showToast
                 </div>
                 <h3 style={{ fontSize: '1.1rem', margin: '0.5rem 0 0.25rem' }}>{s.title}</h3>
                 <div className="mono" style={{ fontSize: '0.8rem', color: '#575550', marginBottom: '0.5rem' }}>
-                  {s.location} // {s.starts_at} – {s.ends_at}
+                  {s.location} // {String(s.startsAt).replace('T', ' ').slice(0, 16)} – {String(s.endsAt).replace('T', ' ').slice(0, 16)}
                 </div>
                 <p style={{ fontSize: '0.88rem', marginBottom: '0.75rem' }}>{s.description}</p>
                 <button
@@ -82,6 +103,7 @@ export default function Volonteri({ shifts, onSubmitApplication, role, showToast
           <p style={{ fontSize: '0.84rem', color: '#575550', marginBottom: '1rem' }}>
             Sva polja prolaze JS validaciju u realnom vremenu. Dugme za slanje je aktivno kada su svi uslovi ispunjeni.
           </p>
+          {submissionError && <p className="field-error" role="alert">{submissionError}</p>}
 
           <div className="field">
             <label htmlFor="v-name">Ime i prezime *</label>
@@ -90,6 +112,7 @@ export default function Volonteri({ shifts, onSubmitApplication, role, showToast
               type="text"
               placeholder="Npr. Aleksandra Petrović"
               value={form.fullName}
+              readOnly={Boolean(user)}
               onBlur={() => handleBlur('fullName')}
               onChange={(e) => setForm({ ...form, fullName: e.target.value })}
             />
@@ -105,6 +128,7 @@ export default function Volonteri({ shifts, onSubmitApplication, role, showToast
                 placeholder="ime@primer.rs"
                 value={form.email}
                 onBlur={() => handleBlur('email')}
+                readOnly={Boolean(user)}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
               {touched.email && errors.email && <span className="field-error">{errors.email}</span>}
@@ -133,9 +157,9 @@ export default function Volonteri({ shifts, onSubmitApplication, role, showToast
                 onBlur={() => handleBlur('shiftId')}
                 onChange={(e) => setForm({ ...form, shiftId: e.target.value })}
               >
-                {shifts.map((s) => (
-                  <option key={s.id} value={String(s.id)}>
-                    {s.title} ({s.capacity - s.filled} slobodno)
+                {shifts.filter((s) => s.availablePlaces > 0 || String(s.id) === String(form.shiftId)).map((s) => (
+                  <option key={s.id} value={String(s.id)} disabled={s.availablePlaces === 0}>
+                    {s.title} ({s.availablePlaces} slobodno)
                   </option>
                 ))}
               </select>
@@ -210,8 +234,8 @@ export default function Volonteri({ shifts, onSubmitApplication, role, showToast
             {touched.consent && errors.consent && <span className="field-error">{errors.consent}</span>}
           </div>
 
-          <button type="submit" className="btn btn-primary" disabled={!isValid} style={{ width: '100%' }}>
-            Pošalji prijavu za smenu
+          <button type="submit" className="btn btn-primary" disabled={!user || !isValid || submitting} style={{ width: '100%' }}>
+            {submitting ? 'Slanje...' : 'Pošalji prijavu za smenu'}
           </button>
         </form>
       </div>

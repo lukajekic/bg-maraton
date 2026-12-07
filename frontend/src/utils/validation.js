@@ -33,7 +33,7 @@ export function validateVolunteerForm(values, shifts) {
   const selectedShift = shifts.find((s) => String(s.id) === String(values.shiftId));
   if (!selectedShift) {
     errors.shiftId = 'Izaberite smenu za volontiranje.';
-  } else if (selectedShift.filled >= selectedShift.capacity) {
+  } else if (Number(selectedShift.availablePlaces ?? selectedShift.capacity - (selectedShift.reservedPlaces || 0)) <= 0) {
     errors.shiftId = 'Izabrana smena je popunjena. Izaberite drugu.';
   }
 

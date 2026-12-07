@@ -9,7 +9,7 @@ export default function Footer() {
           <strong style={{ fontFamily: 'var(--font-display)' }}>PORED TRASE — Beogradski maraton</strong>
           <p style={{ color: '#575550', fontSize: '0.88rem', marginTop: '0.35rem', maxWidth: '460px' }}>
             Servisne informacije o zatvaranju ulica, izmenama javnog prevoza, navijačkim zonama i volonterskim smenama.
-            Podaci o zatvaranjima su bazirani na zvaničnom rasporedu trase za 2026. godinu (primer podataka).
+            Podaci za 2027. godinu su primeri za demonstraciju, nisu zvaničan raspored.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.9rem' }}>

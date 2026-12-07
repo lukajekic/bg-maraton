@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import MarathonMap from '../components/MarathonMap';
-import { RACES } from '../data/mockData';
 import { validatePaceCalculator } from '../utils/validation';
 
-export default function Navijaj({ cheerPoints, onAddPoint, onToggleRsvp, onDeletePoint, role, currentUserId, showToast }) {
+export default function Navijaj({ cheerPoints, races, user, onSavePoint, onToggleRsvp, onDeletePoint, showToast }) {
   const [selectedPoint, setSelectedPoint] = useState(null);
   const [raceFilter, setRaceFilter] = useState('all');
+  const [editingId, setEditingId] = useState(null);
 
   // Nova tačka
   const [title, setTitle] = useState('');
@@ -15,7 +15,7 @@ export default function Navijaj({ cheerPoints, onAddPoint, onToggleRsvp, onDelet
   const [coords, setCoords] = useState({ lat: 44.8125, lng: 20.448 });
 
   // Kalkulator prolaska
-  const [calcRaceId, setCalcRaceId] = useState('1');
+  const [calcRaceId, setCalcRaceId] = useState('');
   const [calcKm, setCalcKm] = useState('15');
   const [calcPace, setCalcPace] = useState('5:30');
   const [calcErrors, setCalcErrors] = useState({});
@@ -27,21 +27,23 @@ export default function Navijaj({ cheerPoints, onAddPoint, onToggleRsvp, onDelet
     setCalcErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
-    const race = RACES.find((r) => String(r.id) === calcRaceId) || RACES[0];
-    const [startH, startM] = race.start_time.split(':').map(Number);
+    const race = races.find((r) => String(r.id) === calcRaceId) || races[0];
+    if (!race) return;
+    const [startH, startM] = String(race.startTime).split(':').map(Number);
     const [paceM, paceS] = calcPace.split(':').map(Number);
     const totalSeconds = Math.round(Number(calcKm) * (paceM * 60 + paceS));
 
-    const arrivalDate = new Date(2026, 3, 19, startH, startM, 0);
+    const [year, month, day] = String(race.raceDate).slice(0, 10).split('-').map(Number);
+    const arrivalDate = new Date(year, month - 1, day, startH, startM, 0);
     arrivalDate.setSeconds(arrivalDate.getSeconds() + totalSeconds);
     const hh = String(arrivalDate.getHours()).padStart(2, '0');
     const mm = String(arrivalDate.getMinutes()).padStart(2, '0');
     setEstimatedTime(`${hh}:${mm}`);
   };
 
-  const handleCreatePoint = (e) => {
+  const handleCreatePoint = async (e) => {
     e.preventDefault();
-    if (role === 'guest') {
+    if (!user) {
       showToast('Prijavite se kao korisnik da biste dodali navijačku tačku.');
       return;
     }
@@ -49,21 +51,26 @@ export default function Navijaj({ cheerPoints, onAddPoint, onToggleRsvp, onDelet
       showToast('Unesite naziv (min. 3 znaka) i kratak opis tačke.');
       return;
     }
-    onAddPoint({
+    try {
+      await onSavePoint({
+      ...(editingId ? { id: editingId } : {}),
       title: title.trim(),
       description: description.trim(),
       category,
-      km_mark: Number(kmMark) || 1,
-      race_id: 1,
+      kmMark: Number(kmMark) || 1,
+      raceId: Number(raceFilter === 'all' ? races[0]?.id : raceFilter),
       lat: coords.lat,
       lng: coords.lng
-    });
-    setTitle('');
-    setDescription('');
-    showToast('Navijačka tačka je uspešno dodata na mapu.');
+      });
+      setTitle('');
+      setDescription('');
+      setEditingId(null);
+    } catch {
+      return;
+    }
   };
 
-  const visiblePoints = cheerPoints.filter((p) => raceFilter === 'all' || String(p.race_id) === raceFilter);
+  const visiblePoints = cheerPoints.filter((p) => raceFilter === 'all' || String(p.raceId) === raceFilter);
 
   return (
     <div className="container" style={{ paddingTop: '2rem' }}>
@@ -74,7 +81,7 @@ export default function Navijaj({ cheerPoints, onAddPoint, onToggleRsvp, onDelet
         </div>
         <select value={raceFilter} onChange={(e) => setRaceFilter(e.target.value)} style={{ padding: '0.55rem', border: '1.5px solid #141413' }}>
           <option value="all">Sve trke</option>
-          {RACES.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
+          {races.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
         </select>
       </div>
 
@@ -101,7 +108,7 @@ export default function Navijaj({ cheerPoints, onAddPoint, onToggleRsvp, onDelet
               <div className="field" style={{ marginBottom: 0 }}>
                 <label>Trka (start)</label>
                 <select value={calcRaceId} onChange={(e) => setCalcRaceId(e.target.value)}>
-                  {RACES.map((r) => <option key={r.id} value={String(r.id)}>{r.name} ({r.start_time})</option>)}
+                  {races.map((r) => <option key={r.id} value={String(r.id)}>{r.name} ({String(r.startTime).slice(0, 5)})</option>)}
                 </select>
               </div>
               <div className="field" style={{ marginBottom: 0 }}>
@@ -126,7 +133,7 @@ export default function Navijaj({ cheerPoints, onAddPoint, onToggleRsvp, onDelet
           </form>
 
           <form onSubmit={handleCreatePoint} className="card">
-            <h3 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>Dodaj novu navijačku tačku</h3>
+            <h3 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{editingId ? 'Izmeni navijačku tačku' : 'Dodaj novu navijačku tačku'}</h3>
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.65rem' }}>
               <div className="field">
                 <label>Naziv tačke</label>
@@ -156,9 +163,10 @@ export default function Navijaj({ cheerPoints, onAddPoint, onToggleRsvp, onDelet
               <label>Opis okupljanja</label>
               <input type="text" placeholder="Gde tačno stojimo i šta nosimo..." value={description} onChange={(e) => setDescription(e.target.value)} />
             </div>
-            <button type="submit" className="btn" disabled={role === 'guest'}>
-              {role === 'guest' ? 'Prijavite se za dodavanje tačke' : 'Objavi tačku na mapi'}
+            <button type="submit" className="btn" disabled={!user}>
+              {!user ? 'Prijavite se za dodavanje tačke' : editingId ? 'Sačuvaj izmene' : 'Objavi tačku na mapi'}
             </button>
+            {editingId && <button type="button" className="btn" onClick={() => { setEditingId(null); setTitle(''); setDescription(''); }}>Odustani</button>}
           </form>
         </div>
       </div>
@@ -167,27 +175,38 @@ export default function Navijaj({ cheerPoints, onAddPoint, onToggleRsvp, onDelet
         {visiblePoints.map((pt) => (
           <div key={pt.id} className="card" onClick={() => setSelectedPoint(pt)} style={{ cursor: 'pointer' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="badge badge-blue">{pt.km_mark} KM // {pt.category}</span>
+              <span className="badge badge-blue">{pt.kmMark} KM // {pt.category}</span>
               <span className="mono" style={{ fontSize: '0.78rem' }}>{pt.rsvpCount} dolazi</span>
             </div>
             <h3 style={{ fontSize: '1.05rem', margin: '0.5rem 0 0.3rem' }}>{pt.title}</h3>
             <p style={{ fontSize: '0.88rem', color: '#575550', marginBottom: '0.8rem' }}>{pt.description}</p>
+            <p style={{ fontSize: '0.8rem', color: '#575550', marginBottom: '0.75rem' }}>Autor: {pt.author || 'Korisnik'}</p>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }} onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
                 className={pt.userRsvped ? 'btn btn-primary' : 'btn'}
-                onClick={() => onToggleRsvp(pt.id)}
+                disabled={!user}
+                onClick={() => onToggleRsvp(pt)}
               >
                 {pt.userRsvped ? 'Prijavljen/a sam ✓' : 'Idem tamo'}
               </button>
-              {(role === 'admin' || pt.user_id === currentUserId) && (
-                <button type="button" className="btn btn-danger" onClick={() => onDeletePoint(pt.id)}>
-                  Obriši
-                </button>
-              )}
+              {(user?.role === 'admin' || String(pt.userId) === String(user?.id)) && <>
+                <button type="button" className="btn" onClick={() => {
+                  setEditingId(pt.id);
+                  setTitle(pt.title);
+                  setDescription(pt.description || '');
+                  setCategory(pt.category || 'Muzika i buka');
+                  setKmMark(String(pt.kmMark || ''));
+                  setCoords({ lat: Number(pt.lat), lng: Number(pt.lng) });
+                  setRaceFilter(String(pt.raceId));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}>Izmeni</button>
+                <button type="button" className="btn btn-danger" onClick={() => onDeletePoint(pt.id)}>Obriši</button>
+              </>}
             </div>
           </div>
         ))}
+        {visiblePoints.length === 0 && <div className="card">Nema objavljenih navijačkih tačaka za izabranu trku.</div>}
       </div>
     </div>
   );

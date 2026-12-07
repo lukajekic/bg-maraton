@@ -53,30 +53,40 @@ export default function MarathonMap({ closures = [], cheerPoints = [], selectedI
     layer.clearLayers();
 
     closures.forEach((c) => {
-      const marker = L.circleMarker([c.lat, c.lng], {
+      const marker = L.circleMarker([Number(c.lat), Number(c.lng)], {
         radius: 9,
         fillColor: '#E03C1F',
         color: '#141413',
         weight: 2,
         fillOpacity: 0.9
       });
-      marker.bindPopup(
-        `<strong>${c.street_name}</strong><br/>Zatvoreno: ${c.closed_from}–${c.closed_to}<br/><small>${c.tow_deadline}</small>`
-      );
+      const popup = L.DomUtil.create('div');
+      const title = L.DomUtil.create('strong', '', popup);
+      title.textContent = c.streetName;
+      const details = L.DomUtil.create('div', '', popup);
+      details.textContent = `Zatvoreno: ${c.closedFrom}–${c.closedTo}`;
+      const deadline = L.DomUtil.create('small', '', popup);
+      deadline.textContent = c.towDeadline || '';
+      marker.bindPopup(popup);
       marker.addTo(layer);
     });
 
     cheerPoints.forEach((p) => {
-      const marker = L.circleMarker([p.lat, p.lng], {
+      const marker = L.circleMarker([Number(p.lat), Number(p.lng)], {
         radius: 9,
         fillColor: '#0047AB',
         color: '#FFFFFF',
         weight: 2,
         fillOpacity: 0.95
       });
-      marker.bindPopup(
-        `<strong>${p.title}</strong> (${p.km_mark} km)<br/>${p.description}<br/><small>Prijavljeno navijača: ${p.rsvpCount}</small>`
-      );
+      const popup = L.DomUtil.create('div');
+      const title = L.DomUtil.create('strong', '', popup);
+      title.textContent = `${p.title} (${p.kmMark} km)`;
+      const description = L.DomUtil.create('div', '', popup);
+      description.textContent = p.description || '';
+      const count = L.DomUtil.create('small', '', popup);
+      count.textContent = `Prijavljeno navijača: ${p.rsvpCount}`;
+      marker.bindPopup(popup);
       marker.addTo(layer);
     });
 
